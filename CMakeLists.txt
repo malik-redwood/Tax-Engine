@@ -1,0 +1,28 @@
+cmake_minimum_required(VERSION 3.20)
+project(taxengine CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+find_package(Threads REQUIRED)
+
+# Test the portable fallback (used where std::atomic<std::shared_ptr> is unavailable, e.g. Apple Clang)
+option(TAXENGINE_FORCE_MUTEX_SNAPSHOT "Use the mutex-based snapshot pointer" OFF)
+
+add_library(taxengine_core src/money.cpp src/reference_data.cpp src/engine.cpp)
+target_include_directories(taxengine_core PUBLIC include PRIVATE src)
+target_compile_options(taxengine_core PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(taxengine_core PUBLIC Threads::Threads)
+if(TAXENGINE_FORCE_MUTEX_SNAPSHOT)
+  target_compile_definitions(taxengine_core PUBLIC TAXENGINE_FORCE_MUTEX_SNAPSHOT)
+endif()
+
+add_executable(taxengine src/main.cpp)
+target_link_libraries(taxengine PRIVATE taxengine_core)
+
+enable_testing()
+add_executable(taxengine_tests tests/test_main.cpp)
+target_link_libraries(taxengine_tests PRIVATE taxengine_core)
+target_include_directories(taxengine_tests PRIVATE src)
+add_test(NAME unit_tests COMMAND taxengine_tests WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
